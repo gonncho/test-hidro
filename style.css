@@ -164,6 +164,13 @@ button:focus-visible, .opciones li:focus-visible { outline: 2px solid var(--acce
 .opciones li.incorrecta { background: var(--bad-soft); }
 .opciones li.incorrecta .letra { background: var(--bad); border-color: var(--bad); color: #fff; }
 .opciones.respondida li { cursor: default; }
+.opciones li.marcada .letra { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.opciones li.marcada { background: var(--sheet); }
+.opciones li.faltaba { box-shadow: inset 3px 0 0 var(--ok); }
+.aviso {
+  margin: -6px 0 16px; padding: 8px 12px; font-size: .9rem;
+  border-left: 3px solid var(--accent); background: var(--sheet); color: var(--ink);
+}
 .opciones.respondida li:not(.correcta):not(.incorrecta) { color: var(--muted); }
 @media (hover: hover) {
   .opciones:not(.respondida) li:hover .letra { background: var(--ink); color: var(--paper); }

@@ -41,6 +41,10 @@ function marcador() {
   return `${ok} bien · ${test.respuestas.length - ok} mal`;
 }
 
+// "correcta" puede ser un número o una lista (varias correctas)
+function correctas(p) { return Array.isArray(p.correcta) ? p.correcta : [p.correcta]; }
+function esMultiple(p) { return correctas(p).length > 1; }
+
 function mostrar(id) {
   for (const s of document.querySelectorAll(".pantalla")) s.classList.add("oculto");
   $(id).classList.remove("oculto");
@@ -67,6 +71,7 @@ function pintarPregunta() {
   $("autor").textContent = test.mostrarAutor ? `${p.autor} · pregunta ${p.num}` : "";
   $("autor").classList.toggle("oculto", !test.mostrarAutor);
   $("enunciado").innerHTML = p.enunciado;
+  $("aviso-multiple").classList.toggle("oculto", !esMultiple(p));
 
   const imgs = $("imagenes");
   imgs.innerHTML = "";
@@ -92,22 +97,46 @@ function pintarPregunta() {
     const li = document.createElement("li");
     li.innerHTML = `<span class="letra">${LETRAS[i]}</span><span>${texto}</span>`;
     li.tabIndex = 0;
-    li.addEventListener("click", () => responder(i));
+    li.addEventListener("click", () => pulsar(i));
     ol.appendChild(li);
   });
 
   $("btn-siguiente").classList.add("oculto");
 }
 
-function responder(i) {
+// Pulsar una opción: en las de una respuesta se corrige al momento;
+// en las de varias, se marcan/desmarcan y luego se pulsa "Comprobar".
+function pulsar(i) {
+  const ol = $("opciones");
+  if (ol.classList.contains("respondida")) return;
+  const p = test.preguntas[test.indice];
+  if (!esMultiple(p)) return responder([i]);
+  ol.children[i].classList.toggle("marcada");
+  const n = ol.querySelectorAll(".marcada").length;
+  const btn = $("btn-siguiente");
+  btn.textContent = "Comprobar";
+  btn.classList.toggle("oculto", n === 0);
+}
+
+function comprobar() {
+  const items = [...$("opciones").children];
+  const elegidas = items.map((li, i) => (li.classList.contains("marcada") ? i : -1)).filter((i) => i >= 0);
+  if (elegidas.length) responder(elegidas);
+}
+
+function responder(elegidas) {
   const ol = $("opciones");
   if (ol.classList.contains("respondida")) return;
   ol.classList.add("respondida");
   const p = test.preguntas[test.indice];
+  const ok = correctas(p);
   const items = ol.children;
-  items[p.correcta].classList.add("correcta");
-  if (i !== p.correcta) items[i].classList.add("incorrecta");
-  test.respuestas.push({ pregunta: p, elegida: i, acierto: i === p.correcta });
+  for (const li of items) li.classList.remove("marcada");
+  for (const c of ok) items[c].classList.add("correcta");
+  for (const e of elegidas) if (!ok.includes(e)) items[e].classList.add("incorrecta");
+  if (esMultiple(p)) for (const c of ok) if (!elegidas.includes(c)) items[c].classList.add("faltaba");
+  const acierto = elegidas.length === ok.length && ok.every((c) => elegidas.includes(c));
+  test.respuestas.push({ pregunta: p, elegidas, acierto });
 
   $("marcador").textContent = marcador();
   const btn = $("btn-siguiente");
@@ -138,11 +167,13 @@ function pintarResultado() {
     const p = r.pregunta;
     const div = document.createElement("div");
     div.className = "rev";
+    const lista = (is) => is.map((i) => `${LETRAS[i]}) ${p.opciones[i]}`).join("<br>");
+    const ok = correctas(p);
     div.innerHTML =
       (test.mostrarAutor ? `<p class="autor">${p.autor} · pregunta ${p.num}</p>` : "") +
       `<p class="enun">${p.enunciado}</p>` +
-      `<p class="tu">Tu respuesta: ${LETRAS[r.elegida]}) ${p.opciones[r.elegida]}</p>` +
-      `<p class="sol">Correcta: ${LETRAS[p.correcta]}) ${p.opciones[p.correcta]}</p>`;
+      `<p class="tu">Tu respuesta:<br>${lista(r.elegidas)}</p>` +
+      `<p class="sol">${ok.length > 1 ? "Correctas" : "Correcta"}:<br>${lista(ok)}</p>`;
     rev.appendChild(div);
   }
   mostrar("resultado");
@@ -188,7 +219,11 @@ function iniciarMenu() {
   $("btn-todas").onclick = () => empezar(barajar(todasLasPreguntas()), false);
 }
 
-$("btn-siguiente").onclick = siguiente;
+function botonPrincipal() {
+  if ($("opciones").classList.contains("respondida")) siguiente();
+  else comprobar();
+}
+$("btn-siguiente").onclick = botonPrincipal;
 $("btn-salir").onclick = () => mostrar("menu");
 $("btn-menu").onclick = () => mostrar("menu");
 $("btn-repetir").onclick = () => {
@@ -206,16 +241,16 @@ document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   const idx = LETRAS.indexOf(k);
   if (document.activeElement && document.activeElement.tagName === "INPUT") return;
-  if (idx >= 0 && idx < $("opciones").children.length && k.length === 1) responder(idx);
+  if (idx >= 0 && idx < $("opciones").children.length && k.length === 1) pulsar(idx);
   const ae = document.activeElement;
   if (e.key === "Enter" && ae && ae.parentElement === $("opciones") && !$("opciones").classList.contains("respondida")) {
     e.preventDefault();
-    responder([...$("opciones").children].indexOf(ae));
+    pulsar([...$("opciones").children].indexOf(ae));
     return;
   }
   if (e.key === "Enter" && !$("btn-siguiente").classList.contains("oculto")) {
     e.preventDefault();
-    siguiente();
+    botonPrincipal();
   }
 });
 
